@@ -1,0 +1,105 @@
+name: Authorized v1.0.0 publication
+on:
+  push:
+    branches: ['release/v1.0.0-publish']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: stable-release-v1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'abdulsalamalkhatib96/laravel-go-grpc' && github.ref == 'refs/heads/release/v1.0.0-publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REVISION: 452adc575451e4dd4a30126f6467f461f1b7d43d
+      TAG: v1.0.0
+      GOPROXY: https://proxy.golang.org,direct
+      GOSUMDB: sum.golang.org
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: 452adc575451e4dd4a30126f6467f461f1b7d43d
+          fetch-depth: 0
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Require approved revision and successful exact-revision CI
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$REVISION"
+          for attempt in $(seq 1 40); do
+            ready=true
+            for workflow in ci.yml schema.yml; do
+              state="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" -f head_sha="$REVISION" -f event=push --jq '.workflow_runs[0].conclusion // "pending"')"
+              echo "$workflow: $state"
+              case "$state" in
+                success) ;;
+                pending|'') ready=false ;;
+                *) echo "Release blocked by $workflow ($state)" >&2; exit 1 ;;
+              esac
+            done
+            if [ "$ready" = true ]; then break; fi
+            sleep 15
+          done
+          test "$ready" = true
+          go mod tidy -diff
+          go test ./...
+      - name: Create immutable tag for approved main revision
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$REVISION"
+          existing="$(git ls-remote origin "refs/tags/$TAG" | cut -f1)"
+          if [ -n "$existing" ]; then
+            test "$existing" = "$REVISION"
+          else
+            git tag "$TAG" "$REVISION"
+            git push origin "refs/tags/$TAG"
+          fi
+          test "$(git ls-remote origin "refs/tags/$TAG" | cut -f1)" = "$REVISION"
+          echo "Verified immutable tag $TAG -> $REVISION"
+      - name: Verify tagged module in independent clean consumer
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          go mod init example.com/stable-consumer
+          cat > main.go <<'EOF'
+          package main
+          import (
+            "fmt"
+            kit "github.com/abdulsalamalkhatib96/laravel-go-grpc/grpc"
+            _ "github.com/abdulsalamalkhatib96/laravel-go-grpc/auth"
+            _ "github.com/abdulsalamalkhatib96/laravel-go-grpc/telemetry"
+            _ "github.com/abdulsalamalkhatib96/laravel-go-grpc/laravel"
+          )
+          func main() { fmt.Println(kit.DefaultServerConfig().Address) }
+          EOF
+          for attempt in $(seq 1 6); do
+            if go get "github.com/abdulsalamalkhatib96/laravel-go-grpc@$TAG" && go mod tidy; then
+              resolved=true
+              break
+            fi
+            sleep 10
+          done
+          test "${resolved:-false}" = true
+          test "$(go list -m -f '{{.Version}}' github.com/abdulsalamalkhatib96/laravel-go-grpc)" = "$TAG"
+          go mod verify
+          go run .
+          echo "Clean consumer verified $TAG (core, auth, telemetry, Laravel adapter)"
+      - name: Publish and read back official stable GitHub Release
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --latest --title "$TAG — Stable gRPC core" --notes-file docs/release-v1.0.0.md
+          fi
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,url,publishedAt
+          test "$(gh release view "$TAG" --json tagName --jq .tagName)" = "$TAG"
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
+          test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = false
+          echo "Stable release publication verified"
