@@ -1,0 +1,5 @@
+# Architecture
+
+Application bootstrap constructs domain services and registers generated gRPC services through Registration callbacks. NewServer validates configuration and captures descriptors before registering them with grpc-go to avoid its fatal duplicate-registration path. No network or goroutines at package registration. A process owns its listener, signals and client connection. Serve blocks; SetReady(true) marks mandatory dependencies ready. Shutdown is idempotent, marks health not serving, stops admission, and drains within the configured grace period. Handlers must cooperate with context cancellation. No HTTP context is synthesized.
+
+The interceptor boundary performs recovery, sanitized logging, admission, deadlines, authentication, authorization, validation and custom interceptors before the application handler. Streaming validation wraps RecvMsg; no per-message goroutines or buffering. Optional grpc stats handlers are the instrumentation extension point. Applications own external quotas, token verification and service-specific authorization.
