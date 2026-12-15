@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package greeter.v1;
+option go_package = "github.com/abdulsalamalkhatib96/laravel-go-grpc/examples/greeter/proto;greeterpb";
+
+service Greeter {
+  rpc Hello(HelloRequest) returns (HelloResponse);
+  rpc Watch(HelloRequest) returns (stream HelloResponse);
+  rpc Collect(stream HelloRequest) returns (HelloResponse);
+  rpc Converse(stream HelloRequest) returns (stream HelloResponse);
+}
+
+message HelloRequest {
+  string name = 1;
+}
+
+message HelloResponse {
+  string message = 1;
+}

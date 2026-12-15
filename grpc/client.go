@@ -18,6 +18,7 @@ type clientOptions struct {
 	unary  []gogrpc.UnaryClientInterceptor
 	stream []gogrpc.StreamClientInterceptor
 	stats  stats.Handler
+	dialer func(context.Context, string) (net.Conn, error)
 }
 
 type ClientOption func(*clientOptions)
@@ -27,6 +28,12 @@ func WithClientInterceptors(unary []gogrpc.UnaryClientInterceptor, stream []gogr
 		o.unary = append(o.unary, unary...)
 		o.stream = append(o.stream, stream...)
 	}
+}
+
+// WithTLSContextDialer is for trusted application-owned transports such as bufconn.
+// TLS verification still applies. It is not available in plaintext mode.
+func WithTLSContextDialer(dialer func(context.Context, string) (net.Conn, error)) ClientOption {
+	return func(o *clientOptions) { o.dialer = dialer }
 }
 
 func WithClientStats(h stats.Handler) ClientOption {
@@ -83,6 +90,12 @@ func Dial(ctx context.Context, target string, cfg ClientConfig, options ...Clien
 		gogrpc.WithDefaultCallOptions(gogrpc.MaxCallRecvMsgSize(cfg.MaxRecvBytes), gogrpc.MaxCallSendMsgSize(cfg.MaxSendBytes)),
 		gogrpc.WithChainUnaryInterceptor(append([]gogrpc.UnaryClientInterceptor{unaryDeadline(cfg.DefaultTimeout)}, o.unary...)...),
 		gogrpc.WithChainStreamInterceptor(append([]gogrpc.StreamClientInterceptor{streamDeadline(cfg.DefaultTimeout)}, o.stream...)...),
+	}
+	if o.dialer != nil {
+		if cfg.TLS.Mode == LoopbackDev {
+			return nil, errors.New("custom dialer is not permitted in plaintext mode")
+		}
+		opts = append(opts, gogrpc.WithContextDialer(o.dialer))
 	}
 	if cfg.TLS.Mode == LoopbackDev {
 		// No DNS resolution, proxy, or resolver-selected address in plaintext mode.

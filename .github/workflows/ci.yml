@@ -1,0 +1,92 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    name: Core / ${{ matrix.os }} / Go ${{ matrix.go }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        go: ['1.27.0', '1.27.x']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - run: go version
+      - name: Resolve dependencies for verification
+        run: go mod tidy
+      - run: go vet ./...
+      - run: go test -count=1 -timeout=3m -cover ./...
+      - run: go run ./examples/basic
+      - run: go test -race -count=1 -timeout=5m ./...
+      - name: Formatting gate
+        run: |
+          files=$(gofmt -l grpc grpctest examples/basic)
+          if [ -n "$files" ]; then
+            printf '%s\n' "$files"
+            gofmt -d grpc grpctest examples/basic
+            exit 1
+          fi
+      - name: Dependency lock gate
+        run: |
+          git diff -- go.mod go.sum
+          git status --short -- go.mod go.sum
+          test -z "$(git status --porcelain -- go.mod go.sum)"
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: go mod tidy
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      - run: govulncheck -test ./...
+  transport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: go mod tidy
+      - run: go test -race -count=5 -timeout=5m -run 'TestTransportAndRPCShapes|TestTLSRejection|TestShutdownAndDuplicate' ./grpc
+      - run: go test -run '^$' -fuzz FuzzCorrelationID -fuzztime 10s ./grpc
+  laravel-compatibility:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/laravel
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: go mod tidy
+      - run: go test -v -timeout=3m ./...
+      - run: go vet ./...
+      - name: Formatting and dependency lock gates
+        run: |
+          test -z "$(gofmt -l .)"
+          git status --short -- go.mod go.sum
+          test -z "$(git status --porcelain -- go.mod go.sum)"

@@ -2,12 +2,15 @@ package grpc
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"log/slog"
 	"strings"
 	"time"
 
 	gogrpc "google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -17,6 +20,46 @@ type Principal struct {
 }
 
 type principalKey struct{}
+type correlationKey struct{}
+
+func CorrelationID(ctx context.Context) string {
+	id, _ := ctx.Value(correlationKey{}).(string)
+	return id
+}
+
+func correlate(ctx context.Context) context.Context {
+	md, _ := metadata.FromIncomingContext(ctx)
+	values := md.Get("x-request-id")
+	id := ""
+	if len(values) == 1 && validID(values[0]) {
+		id = values[0]
+	}
+	if id == "" {
+		var raw [16]byte
+		if _, err := rand.Read(raw[:]); err == nil {
+			id = hex.EncodeToString(raw[:])
+		}
+	}
+	return context.WithValue(ctx, correlationKey{}, id)
+}
+
+func validID(id string) bool {
+	if len(id) == 0 || len(id) > 64 {
+		return false
+	}
+	for _, c := range id {
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
+			return false
+		}
+	}
+	return true
+}
+
+func builtIn(method string) bool {
+	return strings.HasPrefix(method, "/grpc.health.v1.Health/") ||
+		strings.HasPrefix(method, "/grpc.reflection.v1.ServerReflection/") ||
+		strings.HasPrefix(method, "/grpc.reflection.v1alpha.ServerReflection/")
+}
 
 func PrincipalFrom(ctx context.Context) (Principal, bool) {
 	p, ok := ctx.Value(principalKey{}).(Principal)
@@ -74,13 +117,13 @@ func (s *wrappedStream) RecvMsg(m any) error {
 }
 
 func serverInterceptors(cfg ServerConfig, p Policy, logger *slog.Logger, gate chan struct{}, ready func() bool) ([]gogrpc.UnaryServerInterceptor, []gogrpc.StreamServerInterceptor) {
-	recoverLog := func(method string, start time.Time, err *error) {
+	recoverLog := func(method, id string, start time.Time, err *error) {
 		if recover() != nil {
 			*err = status.Error(codes.Internal, "internal error")
-			logger.Error("gRPC handler panic", "method", method)
+			logger.Error("gRPC handler panic", "method", method, "correlation_id", id)
 		}
 		*err = MapError(*err)
-		logger.Info("gRPC completed", "method", method, "code", status.Code(*err).String(), "duration", time.Since(start))
+		logger.Info("gRPC completed", "method", method, "correlation_id", id, "code", status.Code(*err).String(), "duration", time.Since(start))
 	}
 	admit := func(method string) error {
 		if !strings.HasPrefix(method, "/grpc.health.v1.Health/") && !ready() {
@@ -94,7 +137,8 @@ func serverInterceptors(cfg ServerConfig, p Policy, logger *slog.Logger, gate ch
 		}
 	}
 	u := func(ctx context.Context, req any, info *gogrpc.UnaryServerInfo, handler gogrpc.UnaryHandler) (resp any, err error) {
-		defer recoverLog(info.FullMethod, time.Now(), &err)
+		ctx = correlate(ctx)
+		defer recoverLog(info.FullMethod, CorrelationID(ctx), time.Now(), &err)
 		if err = admit(info.FullMethod); err != nil {
 			return nil, err
 		}
@@ -105,18 +149,18 @@ func serverInterceptors(cfg ServerConfig, p Policy, logger *slog.Logger, gate ch
 		if err != nil {
 			return nil, err
 		}
-		if p.Validate != nil && !strings.HasPrefix(info.FullMethod, "/grpc.") && p.Validate(ctx, req) != nil {
+		if p.Validate != nil && !builtIn(info.FullMethod) && p.Validate(ctx, req) != nil {
 			return nil, status.Error(codes.InvalidArgument, "invalid message")
 		}
 		return handler(ctx, req)
 	}
 	st := func(srv any, stream gogrpc.ServerStream, info *gogrpc.StreamServerInfo, handler gogrpc.StreamHandler) (err error) {
-		defer recoverLog(info.FullMethod, time.Now(), &err)
+		ctx := correlate(stream.Context())
+		defer recoverLog(info.FullMethod, CorrelationID(ctx), time.Now(), &err)
 		if err = admit(info.FullMethod); err != nil {
 			return err
 		}
 		defer func() { <-gate }()
-		ctx := stream.Context()
 		deadline, ok := ctx.Deadline()
 		// Wrapping Context cannot interrupt grpc-go's blocked RecvMsg.
 		// Enforce a real transport deadline supplied by the caller instead.
@@ -128,7 +172,7 @@ func serverInterceptors(cfg ServerConfig, p Policy, logger *slog.Logger, gate ch
 			return err
 		}
 		validate := p.Validate
-		if strings.HasPrefix(info.FullMethod, "/grpc.") {
+		if builtIn(info.FullMethod) {
 			validate = nil
 		}
 		return handler(srv, &wrappedStream{ServerStream: stream, ctx: ctx, validate: validate})
