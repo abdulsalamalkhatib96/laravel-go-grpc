@@ -63,9 +63,9 @@ func (l *identityLimiter) acquire(ctx context.Context) (func(), error) {
 	if len(p.ID) > 256 {
 		return nil, status.Error(codes.Unauthenticated, "invalid identity")
 	}
-	now := time.Now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	now := time.Now()
 	b := l.buckets[p.ID]
 	if b == nil {
 		if len(l.buckets) >= l.cfg.MaxIdentities {

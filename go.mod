@@ -3,6 +3,8 @@ module github.com/abdulsalamalkhatib96/laravel-go-grpc
 go 1.27.5
 
 require (
+	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0
+	go.uber.org/goleak v1.3.0
 	go.laravel.com v0.3.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12

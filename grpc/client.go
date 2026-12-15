@@ -19,6 +19,8 @@ type clientOptions struct {
 	unary  []gogrpc.UnaryClientInterceptor
 	stream []gogrpc.StreamClientInterceptor
 	stats  stats.Handler
+	statsSet bool
+	statsErr error
 	dialer func(context.Context, string) (net.Conn, error)
 }
 
@@ -37,8 +39,16 @@ func WithTLSContextDialer(dialer func(context.Context, string) (net.Conn, error)
 	return func(o *clientOptions) { o.dialer = dialer }
 }
 
+// WithClientStats installs exactly one application-owned stats handler.
 func WithClientStats(h stats.Handler) ClientOption {
-	return func(o *clientOptions) { o.stats = h }
+	return func(o *clientOptions) {
+		if h == nil || o.statsSet {
+			o.statsErr = errors.New("exactly one non-nil stats handler may be installed")
+			return
+		}
+		o.statsSet = true
+		o.stats = h
+	}
 }
 
 // Dial constructs a lazy channel. It does not prove reachability.
@@ -74,6 +84,9 @@ func Dial(ctx context.Context, target string, cfg ClientConfig, options ...Clien
 		}
 		option(&o)
 	}
+	if o.statsErr != nil {
+		return nil, o.statsErr
+	}
 	for _, i := range o.unary {
 		if i == nil {
 			return nil, errors.New("nil client interceptor")
@@ -95,6 +108,7 @@ func Dial(ctx context.Context, target string, cfg ClientConfig, options ...Clien
 	unary = append(unary, o.unary...)
 	opts := []gogrpc.DialOption{
 		gogrpc.WithTransportCredentials(creds),
+		gogrpc.WithMaxHeaderListSize(16 << 10),
 		gogrpc.WithDisableRetry(),
 		gogrpc.WithDisableServiceConfig(),
 		gogrpc.WithDefaultCallOptions(gogrpc.MaxCallRecvMsgSize(cfg.MaxRecvBytes), gogrpc.MaxCallSendMsgSize(cfg.MaxSendBytes)),

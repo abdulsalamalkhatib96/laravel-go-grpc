@@ -30,7 +30,7 @@ func (r *registry) RegisterService(d *gogrpc.ServiceDesc, impl any) {
 		r.err = errors.New("missing service descriptor or name")
 		return
 	}
-	if r.names[d.ServiceName] || d.ServiceName == "grpc.health.v1.Health" || strings.HasPrefix(d.ServiceName, "grpc.reflection.") {
+	if r.names[d.ServiceName] || d.ServiceName == LivenessService || d.ServiceName == "grpc.health.v1.Health" || strings.HasPrefix(d.ServiceName, "grpc.reflection.") {
 		r.err = fmt.Errorf("duplicate or reserved service: %s", d.ServiceName)
 		return
 	}

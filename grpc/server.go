@@ -22,6 +22,8 @@ type serverOptions struct {
 	unary  []gogrpc.UnaryServerInterceptor
 	stream []gogrpc.StreamServerInterceptor
 	stats  stats.Handler
+	statsSet bool
+	statsErr error
 }
 
 type ServerOption func(*serverOptions)
@@ -41,9 +43,20 @@ func WithInterceptors(unary []gogrpc.UnaryServerInterceptor, stream []gogrpc.Str
 	}
 }
 
+// WithStats installs exactly one application-owned stats handler.
 func WithStats(h stats.Handler) ServerOption {
-	return func(o *serverOptions) { o.stats = h }
+	return func(o *serverOptions) {
+		if h == nil || o.statsSet {
+			o.statsErr = errors.New("exactly one non-nil stats handler may be installed")
+			return
+		}
+		o.statsSet = true
+		o.stats = h
+	}
 }
+
+// LivenessService is independent of mandatory application dependencies.
+const LivenessService = "grpc.liveness"
 
 var ErrClosed = errors.New("gRPC server is closed")
 var ErrAlreadyServing = errors.New("gRPC server is already serving")
@@ -80,6 +93,9 @@ func NewServer(cfg ServerConfig, regs []Registration, options ...ServerOption) (
 		}
 		option(&o)
 	}
+	if o.statsErr != nil {
+		return nil, o.statsErr
+	}
 	if o.logger == nil {
 		return nil, errors.New("nil logger")
 	}
@@ -97,6 +113,7 @@ func NewServer(cfg ServerConfig, regs []Registration, options ...ServerOption) (
 		}
 	}
 	s := &Server{cfg: cfg, health: health.NewServer(), done: make(chan struct{})}
+	s.health.SetServingStatus(LivenessService, healthpb.HealthCheckResponse_NOT_SERVING)
 	s.names = append(s.names, "")
 	for _, svc := range reg.items {
 		s.names = append(s.names, svc.desc.ServiceName)
@@ -108,6 +125,7 @@ func NewServer(cfg ServerConfig, regs []Registration, options ...ServerOption) (
 	u, st := serverInterceptors(cfg, o.policy, o.logger, gate, s.admitting)
 	opts := []gogrpc.ServerOption{
 		gogrpc.Creds(creds),
+		gogrpc.MaxHeaderListSize(16 << 10),
 		gogrpc.MaxRecvMsgSize(cfg.MaxRecvBytes),
 		gogrpc.MaxSendMsgSize(cfg.MaxSendBytes),
 		gogrpc.MaxConcurrentStreams(uint32(cfg.MaxConcurrentRPCs)),
@@ -182,6 +200,7 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 		return ErrAlreadyServing
 	}
 	s.started = true
+	s.health.SetServingStatus(LivenessService, healthpb.HealthCheckResponse_SERVING)
 	s.publishReadiness()
 	s.mu.Unlock()
 
