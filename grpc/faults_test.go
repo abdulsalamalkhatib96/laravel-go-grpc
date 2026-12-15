@@ -95,9 +95,9 @@ func TestLivenessAndReceiveLimit(t *testing.T) {
 
 type faultService struct {
 	pb.UnimplementedTestServiceServer
-	calls atomic.Int32
+	calls   atomic.Int32
 	entered chan struct{}
-	exited chan struct{}
+	exited  chan struct{}
 }
 
 func (s *faultService) UnaryCall(context.Context, *pb.SimpleRequest) (*pb.SimpleResponse, error) {
@@ -130,11 +130,11 @@ func TestRealRetryAndBackpressure(t *testing.T) {
 	cc := kit.DefaultClientConfig()
 	cc.TLS.Mode = kit.LoopbackDev
 	conn, err := kit.Dial(ctx, target, cc, kit.WithRetryPolicy(kit.RetryPolicy{
-		Methods: []string{pb.TestService_UnaryCall_FullMethodName},
-		Codes: []codes.Code{codes.Unavailable},
+		Methods:     []string{pb.TestService_UnaryCall_FullMethodName},
+		Codes:       []codes.Code{codes.Unavailable},
 		MaxAttempts: 3,
-		Backoff: time.Millisecond,
-		MaxBackoff: 10*time.Millisecond,
+		Backoff:     time.Millisecond,
+		MaxBackoff:  10 * time.Millisecond,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -199,7 +199,7 @@ func TestRealRetryAndBackpressure(t *testing.T) {
 
 type malformedCodec struct{}
 
-func (malformedCodec) Name() string { return "proto" }
+func (malformedCodec) Name() string                { return "proto" }
 func (malformedCodec) Marshal(any) ([]byte, error) { return []byte{0xff}, nil }
 func (malformedCodec) Unmarshal([]byte, any) error { return errors.New("unexpected response") }
 
@@ -248,7 +248,7 @@ func TestVerifiedIdentityAndCertificateRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, phase := range []struct {
-		name string
+		name   string
 		server kit.TLSConfig
 		client kit.TLSConfig
 		accept bool

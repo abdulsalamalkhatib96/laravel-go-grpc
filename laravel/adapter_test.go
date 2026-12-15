@@ -11,11 +11,13 @@ import (
 	kit "github.com/abdulsalamalkhatib96/laravel-go-grpc/grpc"
 	framework "go.laravel.com"
 	gogrpc "google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 )
 
 type scopedGreeter struct {
 	pb.UnimplementedGreeterServiceServer
-	want *Services
+	want   *Services
+	exited chan error
 }
 
 func (s scopedGreeter) Hello(ctx context.Context, _ *pb.HelloRequest) (*pb.HelloResponse, error) {
@@ -30,6 +32,31 @@ func (s scopedGreeter) Hello(ctx context.Context, _ *pb.HelloRequest) (*pb.Hello
 		return nil, errors.New("missing principal")
 	}
 	return &pb.HelloResponse{Message: "scoped"}, nil
+}
+
+func (s scopedGreeter) Converse(stream gogrpc.BidiStreamingServer[pb.ConverseRequest, pb.ConverseResponse]) error {
+	ctx := stream.Context()
+	if From(ctx) != s.want || kit.CorrelationID(ctx) == "" {
+		return errors.New("missing stream application context")
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		return errors.New("missing stream deadline")
+	}
+	p, ok := kit.PrincipalFrom(ctx)
+	md, _ := metadata.FromIncomingContext(ctx)
+	if !ok || p.ID != "test-user" || len(md.Get("x-fixture")) != 1 || md.Get("x-fixture")[0] != "stream" {
+		return errors.New("missing stream identity or metadata")
+	}
+	req, err := stream.Recv()
+	if err != nil {
+		return err
+	}
+	if err := stream.Send(&pb.ConverseResponse{Message: req.GetName()}); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	s.exited <- ctx.Err()
+	return ctx.Err()
 }
 
 func TestApplicationRPC(t *testing.T) {
@@ -49,8 +76,9 @@ func TestApplicationRPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	exited := make(chan error, 1)
 	server, err := services.NewServer([]kit.Registration{func(r gogrpc.ServiceRegistrar) {
-		pb.RegisterGreeterServiceServer(r, scopedGreeter{want: services})
+		pb.RegisterGreeterServiceServer(r, scopedGreeter{want: services, exited: exited})
 	}}, opt, kit.WithPolicy(kit.Policy{
 		Authenticate: func(context.Context) (kit.Principal, error) {
 			return kit.Principal{ID: "test-user"}, nil
@@ -98,5 +126,28 @@ func TestApplicationRPC(t *testing.T) {
 	reply, err := pb.NewGreeterServiceClient(conn).Hello(ctx, &pb.HelloRequest{Name: "test"})
 	if err != nil || reply.GetMessage() != "scoped" {
 		t.Fatalf("RPC: %v, %v", reply, err)
+	}
+
+	streamCtx, cancelStream := context.WithCancel(metadata.AppendToOutgoingContext(ctx, "x-fixture", "stream"))
+	defer cancelStream()
+	stream, err := pb.NewGreeterServiceClient(conn).Converse(streamCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stream.Send(&pb.ConverseRequest{Name: "context"}); err != nil {
+		t.Fatal(err)
+	}
+	response, err := stream.Recv()
+	if err != nil || response.GetMessage() != "context" {
+		t.Fatalf("stream RPC: %v, %v", response, err)
+	}
+	cancelStream()
+	select {
+	case err := <-exited:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("stream context cancellation: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("Laravel stream context did not observe cancellation")
 	}
 }

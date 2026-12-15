@@ -1,5 +1,7 @@
 # Production operations
 
+The runnable [mTLS deployment example](../examples/deployment) includes separate application/probe identities, a non-root example Dockerfile, and a real TLS smoke test in CI.
+
 ## Transport and ingress
 
 Run a separate application-owned gRPC process. Bind explicitly; never enable loopback-dev outside a local demo. Terminate TLS only at a trusted boundary and re-encrypt to a backend that requires TLS. Configure HTTP/2 and ALPN h2 end to end, ingress streaming/idle timeout longer than the permitted RPC deadline, no arbitrary retries for writes, and connection reuse. A TCP port check alone is not an application health check.

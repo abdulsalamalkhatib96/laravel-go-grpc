@@ -15,13 +15,13 @@ import (
 )
 
 type clientOptions struct {
-	retry  *RetryPolicy
-	unary  []gogrpc.UnaryClientInterceptor
-	stream []gogrpc.StreamClientInterceptor
-	stats  stats.Handler
+	retry    *RetryPolicy
+	unary    []gogrpc.UnaryClientInterceptor
+	stream   []gogrpc.StreamClientInterceptor
+	stats    stats.Handler
 	statsSet bool
 	statsErr error
-	dialer func(context.Context, string) (net.Conn, error)
+	dialer   func(context.Context, string) (net.Conn, error)
 }
 
 type ClientOption func(*clientOptions)

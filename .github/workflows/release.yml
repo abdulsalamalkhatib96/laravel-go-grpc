@@ -1,0 +1,78 @@
+name: Publish stable release
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Exact reviewed main commit SHA
+        required: true
+        type: string
+      approve:
+        description: I approve stable v1.0.0 publication
+        required: true
+        type: boolean
+        default: false
+      approve_mit:
+        description: I authorize the MIT project license
+        required: true
+        type: boolean
+        default: false
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: stable-release-v1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: inputs.approve && inputs.approve_mit && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REVISION: ${{ inputs.revision }}
+      TAG: v1.0.0
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Require exact green main revision
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$REVISION"
+          for workflow in ci.yml schema.yml; do
+            result="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" -f head_sha="$REVISION" -f event=push --jq '.workflow_runs[0].conclusion')"
+            test "$result" = success
+          done
+          test -z "$(git ls-remote --tags origin "refs/tags/$TAG")"
+          go mod tidy -diff
+          go test ./...
+      - name: Create approved immutable version tag
+        run: |
+          git tag "$TAG" "$REVISION"
+          git push origin "refs/tags/$TAG"
+      - name: Verify tagged module from clean consumer
+        env:
+          GOPROXY: https://proxy.golang.org,direct
+          GOSUMDB: sum.golang.org
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          go mod init example.com/stable-consumer
+          cat > main.go <<'EOF'
+          package main
+          import (
+            "fmt"
+            kit "github.com/abdulsalamalkhatib96/laravel-go-grpc/grpc"
+          )
+          func main() { fmt.Println(kit.DefaultServerConfig().Address) }
+          EOF
+          go get "github.com/abdulsalamalkhatib96/laravel-go-grpc/grpc@$TAG"
+          go mod verify
+          go run .
+      - name: Publish verified release notes
+        run: gh release create "$TAG" --verify-tag --title "$TAG — Stable gRPC core" --notes-file docs/release-v1.0.0.md

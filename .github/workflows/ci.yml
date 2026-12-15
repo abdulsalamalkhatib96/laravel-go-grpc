@@ -124,6 +124,8 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
           go run ./examples/greeter/client
+      - name: Production-style mTLS deployment smoke test
+        run: bash examples/deployment/smoke.sh
       - name: License policy and dependency report
         run: |
           go install github.com/google/go-licenses/v2@v2.0.1

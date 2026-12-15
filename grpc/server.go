@@ -17,11 +17,11 @@ import (
 )
 
 type serverOptions struct {
-	policy Policy
-	logger *slog.Logger
-	unary  []gogrpc.UnaryServerInterceptor
-	stream []gogrpc.StreamServerInterceptor
-	stats  stats.Handler
+	policy   Policy
+	logger   *slog.Logger
+	unary    []gogrpc.UnaryServerInterceptor
+	stream   []gogrpc.StreamServerInterceptor
+	stats    stats.Handler
 	statsSet bool
 	statsErr error
 }
