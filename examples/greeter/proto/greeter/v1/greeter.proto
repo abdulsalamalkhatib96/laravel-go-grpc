@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package greeter.v1;
+
+option go_package = "github.com/abdulsalamalkhatib96/laravel-go-grpc/examples/greeter/proto/greeter/v1;greeterpb";
+
+service GreeterService {
+  rpc Hello(HelloRequest) returns (HelloResponse);
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+  rpc Collect(stream CollectRequest) returns (CollectResponse);
+  rpc Converse(stream ConverseRequest) returns (stream ConverseResponse);
+}
+
+message HelloRequest {
+  string name = 1;
+}
+
+message HelloResponse {
+  string message = 1;
+}
+
+message WatchRequest {
+  string name = 1;
+}
+
+message WatchResponse {
+  string message = 1;
+}
+
+message CollectRequest {
+  string name = 1;
+}
+
+message CollectResponse {
+  uint32 count = 1;
+}
+
+message ConverseRequest {
+  string name = 1;
+}
+
+message ConverseResponse {
+  string message = 1;
+}
