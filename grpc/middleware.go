@@ -117,6 +117,7 @@ func (s *wrappedStream) RecvMsg(m any) error {
 }
 
 func serverInterceptors(cfg ServerConfig, p Policy, logger *slog.Logger, gate chan struct{}, ready func() bool) ([]gogrpc.UnaryServerInterceptor, []gogrpc.StreamServerInterceptor) {
+	limiter := newIdentityLimiter(cfg.IdentityLimits)
 	recoverLog := func(method, id string, start time.Time, err *error) {
 		if recover() != nil {
 			*err = status.Error(codes.Internal, "internal error")
@@ -149,6 +150,11 @@ func serverInterceptors(cfg ServerConfig, p Policy, logger *slog.Logger, gate ch
 		if err != nil {
 			return nil, err
 		}
+		release, err := limiter.acquire(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
 		if p.Validate != nil && !builtIn(info.FullMethod) && p.Validate(ctx, req) != nil {
 			return nil, status.Error(codes.InvalidArgument, "invalid message")
 		}
@@ -171,6 +177,11 @@ func serverInterceptors(cfg ServerConfig, p Policy, logger *slog.Logger, gate ch
 		if err != nil {
 			return err
 		}
+		release, err := limiter.acquire(ctx)
+		if err != nil {
+			return err
+		}
+		defer release()
 		validate := p.Validate
 		if builtIn(info.FullMethod) {
 			validate = nil

@@ -38,6 +38,7 @@ type ServerConfig struct {
 	UnaryTimeout      time.Duration
 	TLS               TLSConfig
 	Reflection        bool
+	IdentityLimits    IdentityLimits
 }
 
 type ClientConfig struct {
@@ -57,6 +58,7 @@ func DefaultServerConfig() ServerConfig {
 		MaxStreamDuration: 5 * time.Minute,
 		UnaryTimeout:      30 * time.Second,
 		TLS:               TLSConfig{Mode: TLSRequired},
+		IdentityLimits:    DefaultIdentityLimits(),
 	}
 }
 
@@ -85,6 +87,9 @@ func (c ServerConfig) Validate() error {
 		return errors.New("invalid gRPC server limits")
 	}
 	if err := validateSizes(c.MaxRecvBytes, c.MaxSendBytes); err != nil {
+		return err
+	}
+	if err := c.IdentityLimits.validate(); err != nil {
 		return err
 	}
 	return c.TLS.validate(true)

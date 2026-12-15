@@ -15,6 +15,7 @@ import (
 )
 
 type clientOptions struct {
+	retry  *RetryPolicy
 	unary  []gogrpc.UnaryClientInterceptor
 	stream []gogrpc.StreamClientInterceptor
 	stats  stats.Handler
@@ -83,12 +84,21 @@ func Dial(ctx context.Context, target string, cfg ClientConfig, options ...Clien
 			return nil, errors.New("nil client interceptor")
 		}
 	}
+	unary := []gogrpc.UnaryClientInterceptor{unaryDeadline(cfg.DefaultTimeout)}
+	if o.retry != nil {
+		retry, err := o.retry.interceptor()
+		if err != nil {
+			return nil, err
+		}
+		unary = append(unary, retry)
+	}
+	unary = append(unary, o.unary...)
 	opts := []gogrpc.DialOption{
 		gogrpc.WithTransportCredentials(creds),
 		gogrpc.WithDisableRetry(),
 		gogrpc.WithDisableServiceConfig(),
 		gogrpc.WithDefaultCallOptions(gogrpc.MaxCallRecvMsgSize(cfg.MaxRecvBytes), gogrpc.MaxCallSendMsgSize(cfg.MaxSendBytes)),
-		gogrpc.WithChainUnaryInterceptor(append([]gogrpc.UnaryClientInterceptor{unaryDeadline(cfg.DefaultTimeout)}, o.unary...)...),
+		gogrpc.WithChainUnaryInterceptor(unary...),
 		gogrpc.WithChainStreamInterceptor(append([]gogrpc.StreamClientInterceptor{streamDeadline(cfg.DefaultTimeout)}, o.stream...)...),
 	}
 	if o.dialer != nil {
@@ -148,12 +158,13 @@ func unaryDeadline(d time.Duration) gogrpc.UnaryClientInterceptor {
 
 type timedStream struct {
 	gogrpc.ClientStream
-	cancel context.CancelFunc
+	cancel        context.CancelFunc
+	serverStreams bool
 }
 
 func (s *timedStream) RecvMsg(m any) error {
 	err := s.ClientStream.RecvMsg(m)
-	if err != nil {
+	if err != nil || !s.serverStreams {
 		s.cancel()
 	}
 	return err
@@ -175,7 +186,7 @@ func streamDeadline(d time.Duration) gogrpc.StreamClientInterceptor {
 			cancel()
 			return nil, err
 		}
-		return &timedStream{ClientStream: s, cancel: cancel}, nil
+		return &timedStream{ClientStream: s, cancel: cancel, serverStreams: desc.ServerStreams}, nil
 	}
 }
 

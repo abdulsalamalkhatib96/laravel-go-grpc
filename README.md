@@ -7,9 +7,9 @@ Independent integration toolkit for official Laravel Go and grpc-go. **Unrelease
 - Explicit server/connection ownership; no background listener during registration.
 - TLS/mTLS required for network service; explicit literal TCP loopback development profile.
 - Standard generated service registration and early duplicate detection.
-- Unary and stream policy middleware (authentication, authorization, validation, recovery, correlation, bounded deadlines and global admission).
+- Unary and stream policy middleware (authentication, authorization, validation, recovery, correlation, bounded deadlines, global admission and per-identity budgets).
 - Health/readiness and graceful shutdown; no reflection by default.
-- Lazy client creation, transport readiness and connection reuse; no configured automatic retries.
+- Lazy client creation, transport readiness and connection reuse; no configured automatic retries; explicit idempotent unary retry policy.
 - Optional stats handlers for application-provided instrumentation.
 
 ## Run a local example
@@ -25,10 +25,10 @@ The example prints SERVING using the official gRPC health stub. It binds only to
 
 ## Laravel
 
-The core does not import Laravel. The optional [adapter](laravel) uses go.laravel.com v0.3.0 and the official Registrar.Services and App.Context APIs. Register laravel.New(config) as a framework package, obtain laravel.From(app.Context(ctx)), and explicitly create a server with Services.NewServer. Use WithApplicationContext(app) to scope RPC handlers without replacing their cancellation, identity, or deadline. Keep the application alive until the server drains. The [compatibility probe](examples/laravel) and real TCP adapter test cover the framework boundary.
+The core does not import Laravel. The experimental [adapter](laravel) uses go.laravel.com v0.3.0 and the official Registrar.Services and App.Context APIs. Register laravel.New(config) as a framework package, obtain laravel.From(app.Context(ctx)), and explicitly create a server with Services.NewServer. Use WithApplicationContext(app) to scope RPC handlers without replacing their cancellation, identity, or deadline. Keep the application alive until the server drains. The [compatibility probe](examples/laravel) and real TCP adapter test cover the framework boundary.
 
 ## Generated Greeter example
 
-Run `go run ./examples/greeter/server` in one terminal and `go run ./examples/greeter/client` in another. This demonstration intentionally binds only to loopback. All four RPC shapes are implemented using officially generated protobuf and gRPC stubs; Buf configuration is under `examples/greeter/proto`.
+Run `go run ./examples/greeter/server` in one terminal and `go run ./examples/greeter/client` in another. This demonstration intentionally binds only to loopback. All four RPC shapes are implemented using officially generated protobuf and gRPC stubs; Buf configuration is under `examples/greeter/proto`. For a reflection-free smoke test: `grpcurl -plaintext -import-path examples/greeter/proto -proto greeter/v1/greeter.proto -d '{"name":"Laravel"}' 127.0.0.1:50051 greeter.v1.GreeterService/Hello`.
 
 See [compatibility](COMPATIBILITY.md), [configuration](docs/configuration.md), [architecture](docs/architecture.md), [troubleshooting](docs/troubleshooting.md) and [release gaps](docs/release-gates.md).

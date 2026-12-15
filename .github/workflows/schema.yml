@@ -1,0 +1,44 @@
+name: Example schema
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Install pinned schema tools
+        run: |
+          go install github.com/bufbuild/buf/cmd/buf@v1.76.0
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+      - name: Verify generated sources
+        working-directory: examples/greeter/proto
+        run: |
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          buf lint
+          buf generate
+          git diff --exit-code -- .
+          test -z "$(git status --porcelain -- .)"
+      - name: Check breaking changes against PR base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          base="$(mktemp -d)"
+          trap 'rm -rf "$base"' EXIT
+          git archive "$BASE_SHA" examples/greeter/proto | tar -x -C "$base"
+          cd examples/greeter/proto
+          buf breaking --against "$base/examples/greeter/proto"

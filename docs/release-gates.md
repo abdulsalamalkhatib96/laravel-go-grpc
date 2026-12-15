@@ -1,10 +1,10 @@
 # Release gates and gap report
 
-Initial repository was empty. The source implements the independent core and supplies real transport tests, but the authoring environment cannot resolve dependencies and runs Go 1.23.2. No local test execution, generated checksums, benchmarks or vulnerability results are claimed.
+The initial repository was empty. The authoring environment cannot resolve Go dependencies; real GitHub Actions runners are used for compilation, schema generation and validation. No invented benchmarks or local test results.
 
-- v0.1.0: verify build, formatting, module locks, unit/integration/race/security gates, generated Greeter binaries and schema generation, stream cancellation/drain fault injection and goroutine checks.
-- v0.2.0: official Laravel bootstrap probe, then framework adapter, real clean app with injected domain services and preserved RPC context. No fabricated framework API.
-- v0.3.0: optional OTel implementation and trace propagation verification, explicitly idempotent retry policy, per-identity limits, protobuf schema CI and certificate rotation runbook.
-- v1.0.0: compatibility matrix with actual supported versions, release review, load and fault tests, measured performance and clean consumer module resolution.
+- v0.1.0: independent core, official generated Greeter, transport and security tests, module locks, schema validation. Confirm final CI, cancellation/drain edge cases and explicit startup goroutine leak checks.
+- v0.2.0: experimental official Laravel adapter with registration and RPC context bridge; actual RPC integration and pinned bootstrap probe. Verify complete dependency-injection example and all lifecycle/fault gates.
+- v0.3.0: opt-in exact-method unary retry and bounded per-identity limits implemented; verify final tests. Optional stats hook available; dedicated OTel integration, propagation/duplicate-span verification, advanced auth and certificate rotation exercises remain release gates.
+- v1.0.0: stable compatibility contract, dependency license review, deployment/load/fault tests, measured p50/p95 and clean consumer resolution.
 
-The CI resolves dependencies to run the build and then checks whether tracked module files are unchanged. Missing go.sum or indirect dependencies are intentionally a failed release gate, not silently ignored. No tag until the required gates pass and release is approved.
+No release tag until all gates for that milestone pass and owner approves publication. MIT is the proposed license subject to owner approval and dependency license review.
