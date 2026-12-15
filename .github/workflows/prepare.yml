@@ -14,20 +14,20 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
+          check-latest: true
           cache: false
       - name: Generate dependency locks and formatted source
         run: |
           set -eu
           go mod tidy
-          (cd examples/laravel && go mod tidy)
-          gofmt -w grpc grpctest examples/basic examples/laravel
+          gofmt -w grpc grpctest laravel examples
           emit() {
             printf 'PREPARED_BEGIN %s\n' "$1"
             base64 -w 120 "$1"
             printf 'PREPARED_END %s\n' "$1"
           }
-          for file in go.mod go.sum examples/laravel/go.mod examples/laravel/go.sum; do
+          for file in go.mod go.sum; do
             emit "$file"
           done
           git diff --name-only -- '*.go' | while IFS= read -r file; do
@@ -41,7 +41,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
+          check-latest: true
           cache: false
       - name: Install pinned official schema tooling
         run: |

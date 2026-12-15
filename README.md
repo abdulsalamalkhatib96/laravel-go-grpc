@@ -14,7 +14,7 @@ Independent integration toolkit for official Laravel Go and grpc-go. **Unrelease
 
 ## Run a local example
 
-Requires Go 1.27 (baseline) and access to the Go module proxy.
+Requires Go 1.27.5 (security baseline) and access to the Go module proxy.
 
     go mod tidy
     go run ./examples/basic
@@ -25,6 +25,10 @@ The example prints SERVING using the official gRPC health stub. It binds only to
 
 ## Laravel
 
-The core is independent. The separate [compatibility probe](examples/laravel) pins go.laravel.com v0.3.0 and checks actual framework registration, service access and context behavior. The adapter is not declared implemented or supported until the compatibility gate passes.
+The core does not import Laravel. The optional [adapter](laravel) uses go.laravel.com v0.3.0 and the official Registrar.Services and App.Context APIs. Register laravel.New(config) as a framework package, obtain laravel.From(app.Context(ctx)), and explicitly create a server with Services.NewServer. Use WithApplicationContext(app) to scope RPC handlers without replacing their cancellation, identity, or deadline. Keep the application alive until the server drains. The [compatibility probe](examples/laravel) and real TCP adapter test cover the framework boundary.
+
+## Generated Greeter example
+
+Run `go run ./examples/greeter/server` in one terminal and `go run ./examples/greeter/client` in another. This demonstration intentionally binds only to loopback. All four RPC shapes are implemented using officially generated protobuf and gRPC stubs; Buf configuration is under `examples/greeter/proto`.
 
 See [compatibility](COMPATIBILITY.md), [configuration](docs/configuration.md), [architecture](docs/architecture.md), [troubleshooting](docs/troubleshooting.md) and [release gaps](docs/release-gates.md).
