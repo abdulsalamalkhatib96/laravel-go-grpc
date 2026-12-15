@@ -41,8 +41,6 @@ func Client(c Config) (kit.ClientOption, error) {
 	return kit.WithClientStats(h), nil
 }
 
-type methodKey struct{}
-
 type boundedHandler struct {
 	inner   stats.Handler
 	allowed map[string]bool
@@ -51,15 +49,15 @@ type boundedHandler struct {
 
 func (h *boundedHandler) TagRPC(ctx context.Context, info *stats.RPCTagInfo) context.Context {
 	if !h.allowed[info.FullMethodName] {
-		return ctx
+		return context.WithValue(ctx, h, "")
 	}
-	ctx = context.WithValue(ctx, methodKey{}, info.FullMethodName)
+	ctx = context.WithValue(ctx, h, info.FullMethodName)
 	return h.inner.TagRPC(ctx, info)
 }
 
 func (h *boundedHandler) HandleRPC(ctx context.Context, event stats.RPCStats) {
-	method, ok := ctx.Value(methodKey{}).(string)
-	if !ok {
+	method, ok := ctx.Value(h).(string)
+	if !ok || method == "" {
 		return
 	}
 	attr := metric.WithAttributes(attribute.String("rpc.method", method))

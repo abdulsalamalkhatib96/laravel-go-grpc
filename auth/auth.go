@@ -27,13 +27,8 @@ func Bearer(verify func(context.Context, string) (kit.Principal, error)) (func(c
 			return kit.Principal{}, errors.New("invalid credentials")
 		}
 		scheme, token, ok := strings.Cut(values[0], " ")
-		if !ok || !strings.EqualFold(scheme, "Bearer") || token == "" || strings.ContainsAny(token, " \t\r\n") {
+		if !ok || !strings.EqualFold(scheme, "Bearer") || !validToken(token) {
 			return kit.Principal{}, errors.New("invalid credentials")
-		}
-		for _, c := range token {
-			if c < 33 || c > 126 {
-				return kit.Principal{}, errors.New("invalid credentials")
-			}
 		}
 		p, err := verify(ctx, token)
 		if err != nil || p.ID == "" || p.ExpiresAt.IsZero() || !time.Now().Before(p.ExpiresAt) {
@@ -41,6 +36,23 @@ func Bearer(verify func(context.Context, string) (kit.Principal, error)) (func(c
 		}
 		return p, nil
 	}, nil
+}
+
+func validToken(token string) bool {
+	if token == "" || token[0] == '=' {
+		return false
+	}
+	padding := false
+	for _, c := range token {
+		if c == '=' {
+			padding = true
+			continue
+		}
+		if padding || !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("-._~+/", c)) {
+			return false
+		}
+	}
+	return true
 }
 
 // MTLSURI binds a verified certificate URI SAN to an explicitly approved

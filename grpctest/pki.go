@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"math/big"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -55,6 +56,9 @@ func NewPKI(t testing.TB, expired bool) PKI {
 			ExtKeyUsage:  []x509.ExtKeyUsage{usage},
 			DNSNames:     []string{"localhost"},
 			IPAddresses:  []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
+		}
+		if usage == x509.ExtKeyUsageClientAuth {
+			cert.URIs = []*url.URL{{Scheme: "spiffe", Host: "example.test", Path: "/client"}}
 		}
 		if expire {
 			cert.NotAfter = now.Add(-time.Hour)

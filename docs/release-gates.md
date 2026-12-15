@@ -1,10 +1,5 @@
-# Release gates and gap report
+# Release gates
 
-The initial repository was empty. The authoring environment cannot resolve Go dependencies; real GitHub Actions runners are used for compilation, schema generation and validation. No invented benchmarks or local test results.
+Release readiness requires the exact revision to pass all CI and Example schema jobs, including real TLS/mTLS, unit/race/fuzz, official framework integration, fault and goroutine checks, a recorded load profile, a dependency license policy, and independent public Go module resolution. No tag or production claim if any gate fails. The Laravel adapter is explicitly experimental while upstream remains pre-1.0. Core API stability and release publication are separate from the upstream adapter status.
 
-- v0.1.0: independent core, official generated Greeter, transport and security tests, module locks, schema validation. Confirm final CI, cancellation/drain edge cases and explicit startup goroutine leak checks.
-- v0.2.0: experimental official Laravel adapter with registration and RPC context bridge; actual RPC integration and pinned bootstrap probe. Verify complete dependency-injection example and all lifecycle/fault gates.
-- v0.3.0: opt-in exact-method unary retry and bounded per-identity limits implemented; verify final tests. Optional stats hook available; dedicated OTel integration, propagation/duplicate-span verification, advanced auth and certificate rotation exercises remain release gates.
-- v1.0.0: stable compatibility contract, dependency license review, deployment/load/fault tests, measured p50/p95 and clean consumer resolution.
-
-No release tag until all gates for that milestone pass and owner approves publication. MIT is the proposed license subject to owner approval and dependency license review.
+The project uses Go 1.27.5 minimum, grpc-go v1.86.0, official Laravel Go v0.3.0, and pinned schema tools. The initial baseline passed CI after remediating dependency advisories. See the GitHub Actions results for each subsequent revision. The owner must approve publication and the proposed MIT license. A production capacity/SLA claim requires deployment-specific measurements, not just the CI loopback profile.

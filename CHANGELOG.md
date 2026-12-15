@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## Unreleased — stable release candidate
 
-- Initial independent grpc-go core: configuration, TLS/mTLS, registration validation, server lifecycle and readiness, client channel/deadlines, policy middleware and sanitized status mapping.
-- No release tags. Compatibility, module checksums, integration and security gates are pending.
+- Independent gRPC core with secure TLS/mTLS, explicit lifecycle, standard generated service registration, streaming, readiness/liveness, sanitization and bounded admission.
+- Official Laravel Go v0.3.0 experimental adapter and runnable DI example.
+- Generated Greeter stubs, reproducible Buf workflow, exact-method idempotent retry and per-identity limits.
+- Optional OpenTelemetry stats handlers, verified mTLS URI SAN identities, strict Bearer verification, certificate rotation guidance and real transport, fault, leak and load tests.
+- Stable release requires passing CI on the exact revision, dependency license review and owner approval.

@@ -10,7 +10,8 @@ Independent integration toolkit for official Laravel Go and grpc-go. **Unrelease
 - Unary and stream policy middleware (authentication, authorization, validation, recovery, correlation, bounded deadlines, global admission and per-identity budgets).
 - Health/readiness and graceful shutdown; no reflection by default.
 - Lazy client creation, transport readiness and connection reuse; no configured automatic retries; explicit idempotent unary retry policy.
-- Optional stats handlers for application-provided instrumentation.
+- Optional official OpenTelemetry instrumentation with explicit providers and method allowlist, trace propagation and in-flight metrics.
+- Strict Bearer verification adapter and verified mTLS URI SAN identity.
 
 ## Run a local example
 
@@ -30,5 +31,7 @@ The core does not import Laravel. The experimental [adapter](laravel) uses go.la
 ## Generated Greeter example
 
 Run `go run ./examples/greeter/server` in one terminal and `go run ./examples/greeter/client` in another. This demonstration intentionally binds only to loopback. All four RPC shapes are implemented using officially generated protobuf and gRPC stubs; Buf configuration is under `examples/greeter/proto`. For a reflection-free smoke test: `grpcurl -plaintext -import-path examples/greeter/proto -proto greeter/v1/greeter.proto -d '{"name":"Laravel"}' 127.0.0.1:50051 greeter.v1.GreeterService/Hello`.
+
+For production, see [operations](docs/operations.md) and [dependency licensing](docs/licensing.md). The clean Laravel example is under [examples/laravel/app](examples/laravel/app). The named CI load and fault jobs report measured results.
 
 See [compatibility](COMPATIBILITY.md), [configuration](docs/configuration.md), [architecture](docs/architecture.md), [troubleshooting](docs/troubleshooting.md) and [release gaps](docs/release-gates.md).
