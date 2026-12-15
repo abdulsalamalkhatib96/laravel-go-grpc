@@ -16,14 +16,14 @@ jobs:
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
-      REVISION: 452adc575451e4dd4a30126f6467f461f1b7d43d
+      REVISION: 19d5164feb06d4943abb93c97b33240d01eeabf2
       TAG: v1.0.0
       GOPROXY: https://proxy.golang.org,direct
       GOSUMDB: sum.golang.org
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: 452adc575451e4dd4a30126f6467f461f1b7d43d
+          ref: 19d5164feb06d4943abb93c97b33240d01eeabf2
           fetch-depth: 0
       - uses: actions/setup-go@v7.1.0
         with:
