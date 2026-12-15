@@ -1,6 +1,6 @@
 # laravel-go-grpc
 
-Independent integration toolkit for official Laravel Go and grpc-go. **Unreleased development source. Not a verified production release.**
+Independent integration toolkit for official Laravel Go and grpc-go. **v1.0.0 — stable gRPC core.** The official Laravel Go adapter remains experimental and version-pinned. Use an immutable release tag rather than the development branch.
 
 ## Core
 
@@ -12,6 +12,16 @@ Independent integration toolkit for official Laravel Go and grpc-go. **Unrelease
 - Lazy client creation, transport readiness and connection reuse; no configured automatic retries; explicit idempotent unary retry policy.
 - Optional official OpenTelemetry instrumentation with explicit providers and method allowlist, trace propagation and in-flight metrics.
 - Strict Bearer verification adapter and verified mTLS URI SAN identity.
+
+## Installation
+
+Requires Go 1.27.5 or later.
+
+```sh
+go get github.com/abdulsalamalkhatib96/laravel-go-grpc/grpc@v1.0.0
+```
+
+Optional packages: `auth`, `telemetry`, and `laravel` (experimental). See the [release notes](docs/release-v1.0.0.md) and [GitHub Releases](https://github.com/abdulsalamalkhatib96/laravel-go-grpc/releases).
 
 ## Run a local example
 
@@ -34,4 +44,4 @@ Run `go run ./examples/greeter/server` in one terminal and `go run ./examples/gr
 
 For production, see [operations](docs/operations.md) and [dependency licensing](docs/licensing.md). The clean Laravel example is under [examples/laravel/app](examples/laravel/app). The named CI load and fault jobs report measured results.
 
-See [compatibility](COMPATIBILITY.md), [configuration](docs/configuration.md), [architecture](docs/architecture.md), [troubleshooting](docs/troubleshooting.md) and [release gaps](docs/release-gates.md).
+See [compatibility](COMPATIBILITY.md), [configuration](docs/configuration.md), [architecture](docs/architecture.md), [troubleshooting](docs/troubleshooting.md) and [release gates](docs/release-gates.md).
