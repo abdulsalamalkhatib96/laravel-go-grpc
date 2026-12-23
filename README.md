@@ -1,4 +1,14 @@
-# laravel-go-grpc
+# ![Laravel Go gRPC • Service connections and health](https://raw.githubusercontent.com/abdulsalamalkhatib96/abdulsalamalkhatib96/main/banners/grpc.png)
+
+[![Tagged v1.0.0](https://img.shields.io/badge/tag-v1.0.0-096879?style=flat-square)](https://github.com/abdulsalamalkhatib96/laravel-go-grpc/tree/v1.0.0)
+[![CI on main](https://github.com/abdulsalamalkhatib96/laravel-go-grpc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/abdulsalamalkhatib96/laravel-go-grpc/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-14324c?style=flat-square)](LICENSE)
+
+[Example](#run-a-local-example) · [All 14 packages](https://github.com/abdulsalamalkhatib96/abdulsalamalkhatib96/blob/main/PACKAGES.md) · [Releases](https://github.com/abdulsalamalkhatib96/laravel-go-grpc/releases) · [Issues](https://github.com/abdulsalamalkhatib96/laravel-go-grpc/issues)
+
+| Tagged version | Go module | Laravel Go target | Status |
+| --- | --- | --- | --- |
+| [v1.0.0](https://github.com/abdulsalamalkhatib96/laravel-go-grpc/tree/v1.0.0) | 1.27.5+ | v0.3.0 | Stable core · experimental adapter |
 
 Independent integration toolkit for official Laravel Go and grpc-go. **v1.0.0 — stable gRPC core.** The official Laravel Go adapter remains experimental and version-pinned. Use an immutable release tag rather than the development branch.
 
